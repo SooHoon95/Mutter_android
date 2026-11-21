@@ -39,6 +39,7 @@ enum class TicketReason(val raw: String) {
     USE("use"),
     GRANT("grant"),
     REFUND("refund"),
+    WELCOME("welcome"),
     OTHER(""),
     ;
 

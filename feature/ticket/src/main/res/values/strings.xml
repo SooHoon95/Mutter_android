@@ -16,6 +16,7 @@
     <string name="tickets_reason_use">사용</string>
     <string name="tickets_reason_grant">지급</string>
     <string name="tickets_reason_refund">환불</string>
+    <string name="tickets_reason_welcome">가입 선물</string>
     <!-- Android 전용(구매 직후 안내 — iOS 원문 없음) -->
     <string name="tickets_granted">편지권이 들어왔어요.</string>
     <!-- 결제 대기 — 편지권 화면과 결제 안내 시트가 함께 쓴다 -->

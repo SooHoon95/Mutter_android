@@ -19,6 +19,7 @@
     <string name="tickets_reason_use">Used</string>
     <string name="tickets_reason_grant">Granted</string>
     <string name="tickets_reason_refund">Refund</string>
+    <string name="tickets_reason_welcome">Welcome gift</string>
     <!-- Android 전용(iOS 원문 없음) -->
     <string name="tickets_granted">Your tickets have arrived.</string>
     <string name="tickets_pending">Waiting for payment approval. Tickets arrive once approved.</string>

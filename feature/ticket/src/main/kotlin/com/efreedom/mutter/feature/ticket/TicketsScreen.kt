@@ -208,6 +208,7 @@ private fun HistoryRow(item: TicketHistoryItem) {
             TicketReason.USE -> R.string.tickets_reason_use
             TicketReason.GRANT -> R.string.tickets_reason_grant
             TicketReason.REFUND -> R.string.tickets_reason_refund
+            TicketReason.WELCOME -> R.string.tickets_reason_welcome
             // 사유를 모르면 "편지권"(iOS `.unknown → ticket.title`).
             TicketReason.OTHER -> R.string.tickets_screen_title
         },
