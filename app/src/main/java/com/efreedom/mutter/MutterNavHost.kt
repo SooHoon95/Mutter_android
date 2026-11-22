@@ -326,7 +326,6 @@ private fun MainScaffold(
                 AppTab.CONNECTIONS -> ConnectionsScreen(modifier = Modifier.fillMaxSize())
                 AppTab.PROFILE -> ProfileScreen(
                     onSignedOut = onSignedOut,
-                    onReport = { navController.navigate(FeatureRoute.Takedown) },
                     // 약관·처리방침은 웹 정식본을 연다(실제 수집 항목·데이터 보안 양식과 같은 문서 하나만 유지).
                     onTerms = { openExternal(context, AppLink.terms()) },
                     onPrivacy = { openExternal(context, AppLink.privacyPolicy()) },
