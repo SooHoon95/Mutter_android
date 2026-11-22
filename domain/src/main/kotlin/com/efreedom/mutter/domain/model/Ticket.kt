@@ -62,8 +62,10 @@ data class TicketProduct(
     val price: String,
 ) {
     companion object {
-        const val ONE = "mutter.ticket.1"
-        const val FIVE = "mutter.ticket.5"
+        // Play 상품 ID. iOS(App Store)는 `mutter.ticket.1`·`mutter.ticket.5`인데, Play에서는 그 ID를 다시 쓸 수 없게 돼
+        // 다른 이름으로 등록했다(Play 상품 ID는 지워도 재사용 불가). 서버 verify-purchase가 두 묶음을 모두 받는다.
+        const val ONE = "mutter.letter.ticket.1"
+        const val FIVE = "mutter.letter.ticket.5"
         val ALL = listOf(ONE, FIVE)
     }
 }

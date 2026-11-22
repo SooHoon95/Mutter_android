@@ -32,7 +32,7 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 /**
- * Play Billing으로 편지권(소모성 INAPP `mutter.ticket.1`·`mutter.ticket.5`)을 판다.
+ * Play Billing으로 편지권(소모성 INAPP `mutter.letter.ticket.1`·`mutter.letter.ticket.5`)을 판다.
  *
  * 흐름: [purchase]가 결제 창을 띄우고 PurchasesUpdatedListener 결과를 기다려 구매 토큰을 돌려준다.
  * 서버 검증(verify-purchase)과 소비 순서는 도메인 TicketUseCase가 쥔다 — 여기서는 절대 먼저 소비하지 않는다.
