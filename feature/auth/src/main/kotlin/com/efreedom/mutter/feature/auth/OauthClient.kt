@@ -2,11 +2,14 @@ package com.efreedom.mutter.feature.auth
 
 import android.content.Context
 import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialOption
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.efreedom.mutter.domain.error.MutterError
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.kakao.sdk.auth.model.OAuthToken
 import com.kakao.sdk.common.model.ClientError
@@ -26,13 +29,28 @@ class OauthCancelledException : Exception()
  */
 object OauthClient {
 
-    /** Google — Credential Manager로 Google id_token 획득(audience=Web 클라이언트 ID). */
+    /**
+     * Google — Credential Manager로 Google id_token 획득(audience=Web 클라이언트 ID).
+     * 기기에 Google 계정이 하나도 없으면 계정 선택 시트는 창을 띄우지 못하고 바로 실패한다.
+     * 그때는 계정 추가 화면까지 이어지는 "Google로 로그인" 흐름으로 한 번 더 연다.
+     */
     suspend fun googleIdToken(context: Context): String {
-        val option = GetGoogleIdOption.Builder()
+        val accountSheet = GetGoogleIdOption.Builder()
             .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
             .setFilterByAuthorizedAccounts(false)
             .setAutoSelectEnabled(false)
             .build()
+        return try {
+            requestGoogleIdToken(context, accountSheet)
+        } catch (e: NoCredentialException) {
+            requestGoogleIdToken(
+                context,
+                GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID).build(),
+            )
+        }
+    }
+
+    private suspend fun requestGoogleIdToken(context: Context, option: CredentialOption): String {
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         try {
             val response = CredentialManager.create(context).getCredential(context, request)
