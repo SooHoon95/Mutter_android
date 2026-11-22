@@ -144,7 +144,9 @@ fun TicketsScreen(
             // 스토어 상품을 못 받았거나 서버가 결제 대상이 아니라고 하면(403 not_tester) 살 수 없는 상태임을 알린다
             // (다른 오류가 있으면 그쪽이 우선).
             val error = state.error
-                ?: stringResource(DsR.string.ticket_purchase_unavailable).takeIf { state.purchaseUnavailable }
+                ?: stringResource(DsR.string.ticket_purchase_unavailable)
+                    .let { text -> state.purchaseDiagnosis?.let { "$text\n($it)" } ?: text }
+                    .takeIf { state.purchaseUnavailable }
                 ?: stringResource(R.string.ticket_account_mismatch).takeIf { state.purchaseAccountMismatch }
             error?.let { Text(text = it, style = MutterText.caption, color = Danger) }
 

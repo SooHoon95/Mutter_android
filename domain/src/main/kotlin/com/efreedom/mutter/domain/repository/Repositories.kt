@@ -204,4 +204,6 @@ interface TicketStore {
     /** 결제는 끝났지만 아직 소비하지 않은 거래(앱 종료·검증 실패로 남은 것). */
     suspend fun unconsumedPurchases(): List<StorePurchase>
     suspend fun consume(purchaseToken: String)
+    /** 마지막 상품 조회가 비었거나 실패한 이유 요약 — 화면이 "살 수 없어요" 문구 뒤에 붙인다. 알 수 없으면 null. */
+    suspend fun storeDiagnosis(): String? = null
 }

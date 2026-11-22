@@ -44,6 +44,8 @@ data class TicketCheckoutUiState(
     /** 하려던 일이 끝났다(편지권 확보 또는 사용) → 시트가 닫히며 호출한 화면에 알린다. */
     val isDone: Boolean = false,
     val message: TicketCheckoutMessage? = null,
+    /** [TicketCheckoutMessage.PurchaseUnavailable]일 때 살 수 없는 이유의 기술 요약 — 시트가 문구 뒤에 괄호로 붙인다. */
+    val purchaseDiagnosis: String? = null,
 ) {
     val tickets: Int get() = entitlements?.tickets ?: 0
 
@@ -104,7 +106,10 @@ class TicketCheckoutViewModel @Inject constructor(
                 isLoading = false,
             )
             _state.value = if (!loaded.canUseNow && loaded.products.isEmpty()) {
-                loaded.copy(message = TicketCheckoutMessage.PurchaseUnavailable)
+                loaded.copy(
+                    message = TicketCheckoutMessage.PurchaseUnavailable,
+                    purchaseDiagnosis = ticketUseCase.storeDiagnosis(),
+                )
             } else {
                 loaded
             }
@@ -162,7 +167,8 @@ class TicketCheckoutViewModel @Inject constructor(
                     is MutterError.PurchaseAccountMismatch -> TicketCheckoutMessage.AccountMismatch
                     else -> TicketCheckoutMessage.Error((e as? MutterError)?.userMessage ?: MutterError.Unknown.userMessage)
                 }
-                _state.value = _state.value.copy(entitlements = entitlements, message = message)
+                val diagnosis = if (message == TicketCheckoutMessage.PurchaseUnavailable) ticketUseCase.storeDiagnosis() else null
+                _state.value = _state.value.copy(entitlements = entitlements, message = message, purchaseDiagnosis = diagnosis)
             } finally {
                 _state.value = _state.value.copy(isWorking = false)
             }

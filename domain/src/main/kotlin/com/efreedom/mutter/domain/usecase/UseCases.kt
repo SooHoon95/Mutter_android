@@ -345,6 +345,7 @@ class TicketUseCase @Inject constructor(
 
     suspend fun history(): List<TicketHistoryItem> = repository.history()
     suspend fun products(): List<TicketProduct> = store.products(TicketProduct.ALL)
+    suspend fun storeDiagnosis(): String? = store.storeDiagnosis()
 
     suspend fun purchase(productId: String): TicketPurchaseOutcome =
         when (val result = store.purchase(productId)) {

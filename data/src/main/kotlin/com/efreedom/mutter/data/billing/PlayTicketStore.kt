@@ -3,6 +3,7 @@ package com.efreedom.mutter.data.billing
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -15,6 +16,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.android.billingclient.api.UnfetchedProduct
 import com.efreedom.mutter.domain.error.MutterError
 import com.efreedom.mutter.domain.model.StorePurchase
 import com.efreedom.mutter.domain.model.StorePurchaseResult
@@ -49,6 +51,12 @@ class PlayTicketStore @Inject constructor(
     @ApplicationContext context: Context,
     private val session: SessionProvider,
 ) : TicketStore {
+
+    private val appContext: Context = context.applicationContext
+
+    /** 마지막 상품 조회가 비었거나 실패한 이유 — 화면에서 연결 실패·미등록·계정 문제를 구분하려고 남긴다. */
+    private var lastLoadIssue: String? = null
+    private var lastConnectCode: Int? = null
 
     private var resumedActivity: WeakReference<Activity>? = null
     private val connectMutex = Mutex()
@@ -91,7 +99,10 @@ class PlayTicketStore @Inject constructor(
 
     override suspend fun products(productIds: List<String>): List<TicketProduct> {
         // 스토어를 못 쓰는 기기(Play 없음)·상품 미등록이면 빈 목록 — 화면은 버튼을 끈 채로 둔다.
-        if (!connect()) return emptyList()
+        if (!connect()) {
+            lastLoadIssue = "connect=${responseLabel(lastConnectCode ?: BillingClient.BillingResponseCode.ERROR)}"
+            return emptyList()
+        }
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(
                 productIds.map {
@@ -102,16 +113,39 @@ class PlayTicketStore @Inject constructor(
                 },
             )
             .build()
-        // PBL 8+ — 결과가 QueryProductDetailsResult로 바뀌었다. 못 찾은 상품은 unfetchedProductList로 따로 오는데,
-        // 여기서는 찾은 것만 쓴다(못 찾은 상품 = 버튼을 끈 채로 둔다).
-        val (billingResult, details) = client.awaitProductDetails(params)
-        if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) return emptyList()
+        // PBL 8+ — 결과가 QueryProductDetailsResult로 바뀌었다. 못 찾은 상품은 unfetchedProductList로 따로 온다
+        // (못 찾은 상품 = 버튼을 끈 채로 둔다, 그 상태 코드는 진단에만 쓴다).
+        val (billingResult, details, unfetched) = client.awaitProductDetails(params)
+        if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+            val debug = billingResult.debugMessage.orEmpty().take(60)
+            lastLoadIssue = "query=${responseLabel(billingResult.responseCode)}" + if (debug.isNotBlank()) " $debug" else ""
+            return emptyList()
+        }
         details.forEach { detailsCache[it.productId] = it }
-        return productIds.mapNotNull { id ->
+        val found = productIds.mapNotNull { id ->
             val d = details.firstOrNull { it.productId == id } ?: return@mapNotNull null
             TicketProduct(id = id, price = d.oneTimePurchaseOfferDetails?.formattedPrice.orEmpty())
         }
+        lastLoadIssue = "products=${found.size}/${productIds.size}" +
+            if (unfetched.isEmpty()) "" else " unfetched=" + unfetched.joinToString(",") { "${it.productId}:${it.statusCode}" }
+        return found
     }
+
+    override suspend fun storeDiagnosis(): String? {
+        val issue = lastLoadIssue ?: return null
+        return "$issue installer=${installerPackage() ?: "none"}"
+    }
+
+    /** Play 밖(사이드로드·에뮬레이터)에서 깔린 앱은 상품을 못 받으므로 설치 출처를 진단에 함께 싣는다. */
+    private fun installerPackage(): String? = runCatching {
+        val pm = appContext.packageManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pm.getInstallSourceInfo(appContext.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstallerPackageName(appContext.packageName)
+        }
+    }.getOrNull()
 
     override suspend fun purchase(productId: String): StorePurchaseResult {
         if (!connect()) throw MutterError.Server(STORE_UNAVAILABLE)
@@ -193,6 +227,7 @@ class PlayTicketStore @Inject constructor(
         suspendCancellableCoroutine { cont ->
             client.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) {
+                    lastConnectCode = result.responseCode
                     if (cont.isActive) cont.resume(result.responseCode == BillingClient.BillingResponseCode.OK)
                 }
 
@@ -206,6 +241,26 @@ class PlayTicketStore @Inject constructor(
 
     private companion object {
         const val STORE_UNAVAILABLE = "지금은 결제를 진행할 수 없어요. 잠시 후 다시 시도해 주세요."
+
+        /** 진단용 "코드(이름)" — 이름을 모르는 코드는 숫자만. */
+        fun responseLabel(code: Int): String {
+            val name = when (code) {
+                BillingClient.BillingResponseCode.OK -> "OK"
+                BillingClient.BillingResponseCode.USER_CANCELED -> "USER_CANCELED"
+                BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE -> "SERVICE_UNAVAILABLE"
+                BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> "BILLING_UNAVAILABLE"
+                BillingClient.BillingResponseCode.ITEM_UNAVAILABLE -> "ITEM_UNAVAILABLE"
+                BillingClient.BillingResponseCode.DEVELOPER_ERROR -> "DEVELOPER_ERROR"
+                BillingClient.BillingResponseCode.ERROR -> "ERROR"
+                BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> "ITEM_ALREADY_OWNED"
+                BillingClient.BillingResponseCode.ITEM_NOT_OWNED -> "ITEM_NOT_OWNED"
+                BillingClient.BillingResponseCode.NETWORK_ERROR -> "NETWORK_ERROR"
+                BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED -> "FEATURE_NOT_SUPPORTED"
+                BillingClient.BillingResponseCode.SERVICE_DISCONNECTED -> "SERVICE_DISCONNECTED"
+                else -> return "$code"
+            }
+            return "$code($name)"
+        }
     }
 }
 
@@ -213,9 +268,9 @@ class PlayTicketStore @Inject constructor(
 
 private suspend fun BillingClient.awaitProductDetails(
     params: QueryProductDetailsParams,
-): Pair<BillingResult, List<ProductDetails>> = suspendCancellableCoroutine { cont ->
+): Triple<BillingResult, List<ProductDetails>, List<UnfetchedProduct>> = suspendCancellableCoroutine { cont ->
     queryProductDetailsAsync(params) { result, details ->
-        if (cont.isActive) cont.resume(result to details.productDetailsList)
+        if (cont.isActive) cont.resume(Triple(result, details.productDetailsList, details.unfetchedProductList))
     }
 }
 

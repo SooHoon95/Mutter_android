@@ -27,6 +27,8 @@ data class TicketsUiState(
     val products: Map<String, TicketProduct> = emptyMap(),
     /** 구매 UI는 보이는데 스토어 상품을 하나도 못 받았거나 결제 테스트 대상이 아닌 계정(403 not_tester)이다 — 살 수 없는 이유를 화면이 알린다. */
     val purchaseUnavailable: Boolean = false,
+    /** 살 수 없는 이유의 기술 요약(결제 서비스 응답·상품 수·설치 출처) — 문구 뒤에 괄호로 붙인다. */
+    val purchaseDiagnosis: String? = null,
     /** 다른 계정으로 산 구매(403 account_mismatch) — 구매한 계정으로 로그인하라고 화면이 알린다. */
     val purchaseAccountMismatch: Boolean = false,
     val isLoading: Boolean = false,
@@ -84,6 +86,7 @@ class TicketsViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     products = products.associateBy { it.id },
                     purchaseUnavailable = products.isEmpty(),
+                    purchaseDiagnosis = if (products.isEmpty()) ticketUseCase.storeDiagnosis() else null,
                 )
             }
         } catch (e: Throwable) {
@@ -117,7 +120,11 @@ class TicketsViewModel @Inject constructor(
                 }
             } catch (_: MutterError.PurchaseUnavailable) {
                 // 결제 테스트 대상이 아닌 계정(403 not_tester) — 상품을 못 받았을 때와 같은 현지화 문구로 보인다. 거래는 남아 있다.
-                _state.value = _state.value.copy(purchaseUnavailable = true, error = null)
+                _state.value = _state.value.copy(
+                    purchaseUnavailable = true,
+                    purchaseDiagnosis = ticketUseCase.storeDiagnosis(),
+                    error = null,
+                )
             } catch (_: MutterError.PurchaseAccountMismatch) {
                 // 다른 계정으로 산 구매 — 거래는 남아 있어 구매한 계정으로 로그인하면 들어온다.
                 _state.value = _state.value.copy(purchaseAccountMismatch = true, error = null)
