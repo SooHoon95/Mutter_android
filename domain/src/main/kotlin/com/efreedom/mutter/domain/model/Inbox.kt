@@ -2,12 +2,13 @@ package com.efreedom.mutter.domain.model
 
 import java.time.Instant
 
-/** 받은함에 보관한 편지 한 통. */
+/** 받은함에 보관한 편지 한 통. [senderNickname]은 보낸 사람이 탈퇴했거나 닉네임이 없으면 null. */
 data class InboxItem(
     val letterId: String,
     val token: String,
     val title: String,
     val savedAt: Instant,
+    val senderNickname: String? = null,
 ) {
     val id: String get() = token
 }

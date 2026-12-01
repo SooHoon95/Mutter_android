@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +62,8 @@ import com.efreedom.mutter.uicomponent.theme.MutterText
 import com.efreedom.mutter.uicomponent.theme.Surface
 import com.efreedom.mutter.domain.model.InboxItem
 import com.efreedom.mutter.domain.model.LetterAccessLabel
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -338,11 +341,28 @@ private fun LetterCard(item: InboxItem, accessLabel: LetterAccessLabel?, selecte
                 maxLines = 1,
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // `닉네임 · 날짜` — 닉네임이 길면 닉네임만 말줄임(weight fill=false라 남는 폭만 차지), 날짜는 항상 보인다.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                item.senderNickname?.trim()?.takeIf { it.isNotEmpty() }?.let { nickname ->
+                    Text(
+                        text = nickname,
+                        style = MutterText.caption,
+                        color = InkSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(text = "·", style = MutterText.caption, color = InkSoft, maxLines = 1)
+                }
                 Text(
-                    text = formatDate(item),
+                    text = formatDate(item.savedAt),
                     style = MutterText.caption,
                     color = InkSoft,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 AccessLabel(accessLabel)
             }
@@ -397,12 +417,16 @@ private fun InboxEmptyState() {
 
 // ─── 날짜 포맷 ────────────────────────────────────────────────────────────────
 
-private val dateFormatter: DateTimeFormatter = DateTimeFormatter
-    .ofPattern("M월 d일")
-    .withLocale(Locale.KOREAN)
-    .withZone(ZoneId.systemDefault())
+private val sameYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
+private val otherYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy년 M월 d일", Locale.KOREAN)
 
-private fun formatDate(item: InboxItem): String = dateFormatter.format(item.savedAt)
+/** 올해 편지는 `M월 d일`, 다른 해는 `yyyy년 M월 d일`(기기 시간대 기준 — iOS와 같은 표기). */
+private fun formatDate(instant: Instant): String {
+    val zone = ZoneId.systemDefault()
+    val date = instant.atZone(zone).toLocalDate()
+    val formatter = if (date.year == LocalDate.now(zone).year) sameYearFormatter else otherYearFormatter
+    return formatter.format(date)
+}
 
 /**
  * 목록 상태 표시(계약: `영구` / `{n}일 남음` / 자물쇠 + `{n}일 뒤 삭제` — 당일 `오늘 삭제`, 삭제 시각을 모르면 `닫힘`).

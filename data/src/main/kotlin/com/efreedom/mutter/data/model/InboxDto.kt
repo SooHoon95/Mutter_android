@@ -13,12 +13,15 @@ data class InboxRow(
     val token: String,
     val title: String,
     @SerialName("saved_at") val savedAt: String,
+    // left join 결과라 null일 수 있다(응답 디코딩 DTO — 파라미터 DTO의 `= null` 금지 규칙과 무관).
+    @SerialName("sender_nickname") val senderNickname: String? = null,
 ) {
     fun toDomain(): InboxItem = InboxItem(
         letterId = letterId,
         token = token,
         title = title,
         savedAt = Instant.parse(savedAt),
+        senderNickname = senderNickname,
     )
 }
 
