@@ -55,6 +55,7 @@ import com.efreedom.mutter.uicomponent.component.showUndo
 import com.efreedom.mutter.uicomponent.component.PullableFullSizeBox
 import com.efreedom.mutter.uicomponent.theme.Danger
 import com.efreedom.mutter.uicomponent.theme.Gold
+import com.efreedom.mutter.uicomponent.theme.GoldDeep
 import com.efreedom.mutter.uicomponent.theme.GoldSoft
 import com.efreedom.mutter.uicomponent.theme.Ink
 import com.efreedom.mutter.uicomponent.theme.InkFaint
@@ -62,6 +63,7 @@ import com.efreedom.mutter.uicomponent.theme.InkSoft
 import com.efreedom.mutter.uicomponent.theme.Ivory
 import com.efreedom.mutter.uicomponent.theme.MutterText
 import com.efreedom.mutter.uicomponent.theme.Surface
+import com.efreedom.mutter.uicomponent.theme.Warm100
 import com.efreedom.mutter.domain.model.InboxItem
 import com.efreedom.mutter.domain.model.LetterAccessLabel
 import java.time.Instant
@@ -341,6 +343,7 @@ private fun LetterCard(item: InboxItem, accessLabel: LetterAccessLabel?, selecte
                 style = MutterText.bodyMediumBold,
                 color = Ink,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(4.dp))
             // `닉네임 · 날짜` — 닉네임이 길면 닉네임만 말줄임(weight fill=false라 남는 폭만 차지), 날짜는 항상 보인다.
@@ -366,9 +369,12 @@ private fun LetterCard(item: InboxItem, accessLabel: LetterAccessLabel?, selecte
                     maxLines = 1,
                     softWrap = false,
                 )
-                AccessLabel(accessLabel)
             }
         }
+
+        // 보관 상태 배지 — 제목 열(weight)이 남는 폭만 쓰므로 배지는 줄지 않고 제목이 먼저 말줄임된다.
+        Spacer(modifier = Modifier.size(12.dp))
+        AccessBadge(accessLabel, modifier = Modifier.padding(end = 12.dp))
 
         // 안 읽음 골드 점 — 읽은 카드는 같은 자리를 투명하게 비워 둬 레이아웃이 흔들리지 않게 한다.
         // 설명은 카드 clickable에 합쳐져 "제목 … 읽지 않음"으로 읽힌다.
@@ -436,22 +442,32 @@ private fun formatDate(instant: Instant): String {
 }
 
 /**
- * 목록 상태 표시(계약: `영구` / `{n}일 남음` / 자물쇠 + `{n}일 뒤 삭제` — 당일 `오늘 삭제`, 삭제 시각을 모르면 `닫힘`).
- * 앞 문구와 "·"로 잇고 한 줄로만 보인다. 표시할 게 없으면 아무것도 그리지 않는다.
+ * 목록 상태 배지(iOS LetterAccessBadge 대응, 계약: `영구` / `{n}일 남음` / 자물쇠 + `{n}일 뒤 삭제` — 당일 `오늘 삭제`,
+ * 삭제 시각을 모르면 `닫힘`). 열린 편지는 분홍 캡슐(GoldSoft 바탕 + GoldDeep 글자), 닫힌 편지는 베이지 캡슐(Warm100 + InkFaint).
+ * 표시할 게 없으면 [modifier]의 간격까지 포함해 아무것도 그리지 않는다.
  */
 @Composable
-private fun AccessLabel(label: LetterAccessLabel?) {
-    val text = when (label) {
-        null, LetterAccessLabel.None -> return
-        LetterAccessLabel.Permanent -> stringResource(R.string.inbox_access_permanent)
-        is LetterAccessLabel.DaysLeft -> stringResource(R.string.inbox_access_days_left, label.days)
-        is LetterAccessLabel.Closed -> {
-            Text(text = "·", style = MutterText.caption, color = InkFaint)
-            LockedStatusLabel(daysUntilDelete = label.daysUntilDelete, style = MutterText.caption, color = InkFaint)
-            return
+private fun AccessBadge(label: LetterAccessLabel?, modifier: Modifier = Modifier) {
+    if (label == null || label == LetterAccessLabel.None) return
+    val isLocked = label is LetterAccessLabel.Closed
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (isLocked) Warm100 else GoldSoft)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        when (label) {
+            // 읽어 주기 문구("닫힘, {n}일 뒤 삭제")는 LockedStatusLabel이 정한다.
+            is LetterAccessLabel.Closed ->
+                LockedStatusLabel(daysUntilDelete = label.daysUntilDelete, style = MutterText.caption, color = InkFaint, iconSize = 11.dp)
+            LetterAccessLabel.Permanent -> BadgeText(stringResource(R.string.inbox_access_permanent))
+            is LetterAccessLabel.DaysLeft -> BadgeText(stringResource(R.string.inbox_access_days_left, label.days))
+            LetterAccessLabel.None -> Unit
         }
     }
-    // 구분점을 따로 그려 Row의 spacedBy 간격이 양옆에 똑같이 들어가게 한다(닫힘과 같은 배치).
-    Text(text = "·", style = MutterText.caption, color = InkFaint, maxLines = 1)
-    Text(text = text, style = MutterText.caption, color = InkFaint, maxLines = 1)
+}
+
+@Composable
+private fun BadgeText(text: String) {
+    Text(text = text, style = MutterText.caption, color = GoldDeep, maxLines = 1, softWrap = false)
 }

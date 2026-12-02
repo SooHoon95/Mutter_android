@@ -55,6 +55,9 @@ val Warning = Color(0xFFC98A2E)
 /** 성공 — #6E8B5B */
 val Success = Color(0xFF6E8B5B)
 
+/** 따뜻한 베이지 면(닫힌 편지 배지 바탕) — #F4EFE4 */
+val Warm100 = Color(0xFFF4EFE4)
+
 // ─── Letter theme colors ─────────────────────────────────────────────────────
 
 // classic-serif
