@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -37,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.efreedom.mutter.domain.SoundCloudTrackPage
 import com.efreedom.mutter.uicomponent.R as DsR
 import com.efreedom.mutter.uicomponent.component.MutterButton
@@ -134,10 +138,21 @@ private fun PickerContent(
     // 시트가 닫히면 WebView를 파기해 SoundCloud 페이지 안에서 재생 중이던 오디오까지 멈춘다.
     DisposableEffect(webView) {
         onDispose {
+            flushCookies()
             webView.stopLoading()
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
         }
+    }
+
+    // 시트를 연 채 앱이 뒤로 가면(홈·앱 전환) 그대로 프로세스가 정리될 수 있으니 그때도 쿠키를 써 둔다.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) flushCookies()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     BackHandler {
@@ -208,6 +223,17 @@ private fun PickerContent(
             )
         }
     }
+}
+
+/**
+ * 쿠키(동의 배너 선택 포함)를 지금 디스크에 쓴다. Chromium은 약 30초 주기로만 쓰고 WebView.destroy()나
+ * 백그라운드 전환은 쓰기를 일으키지 않아, 그 사이 프로세스가 죽으면 동의가 사라져 배너가 다시 뜬다.
+ * 쿠키 정책은 건드리지 않고 저장 시점만 당긴다.
+ */
+private fun flushCookies() {
+    // 메인 스레드에서 동기로 부른다 — 에뮬레이터 실측 0.5~7ms, 닫기·ON_STOP 때 한 번뿐이라 프레임에 영향이 없고,
+    // 동기라야 직후 프로세스가 정리돼도 쓰기가 끝나 있다.
+    CookieManager.getInstance().flush()
 }
 
 private enum class NavigationPolicy { ALLOW, CANCEL, OPEN_EXTERNALLY }
