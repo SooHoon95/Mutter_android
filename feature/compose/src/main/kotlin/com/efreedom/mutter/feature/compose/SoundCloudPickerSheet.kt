@@ -20,24 +20,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,32 +65,17 @@ private const val START_URL = "https://m.soundcloud.com/search"
  * 페이지에 JS/CSS를 주입하지 않고 DOM을 읽지 않으며, 오디오를 가로채거나 내려받지 않는다.
  * 지금 보고 있는 URL 하나만 읽는다. 제목·작성자는 기존 oEmbed 검증이 채운다.
  *
- * ModalBottomSheet 대신 전체 화면 Dialog — 시트의 드래그 제스처가 WebView 세로 스크롤과 겹치고,
- * 뒤로가기를 WebView 히스토리로 먼저 돌려야 해서 BackHandler가 확실히 받는 Dialog 창이 맞다.
+ * ModalBottomSheet 대신 편지 쓰기 화면 위를 덮는 전체 화면 오버레이 — 시트의 드래그 제스처가 WebView 세로
+ * 스크롤과 겹치기 때문이다. Dialog 창도 쓰지 않는다: API 35+에서 Dialog 창은 시스템 바를 뺀 높이인데 Compose는
+ * 화면 전체 높이로 재서 하단 "이 곡 넣기" 패널이 창 밖으로 밀렸다. 호출부 화면 루트(Box)의 마지막 자식으로 둔다.
+ * 뒤로가기는 아래 BackHandler가 WebView 히스토리 → 닫기 순으로 받는다(나중에 합성된 BackHandler가 먼저 받는다).
  */
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun SoundCloudPickerSheet(
     onPick: (String) -> Unit,
     onClose: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            // 뒤로가기는 아래 BackHandler가 WebView 히스토리 → 닫기 순으로 처리한다.
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        PickerContent(onPick = onPick, onClose = onClose)
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun PickerContent(
-    onPick: (String) -> Unit,
-    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var trackUrl by remember { mutableStateOf<String?>(null) }
@@ -159,68 +146,81 @@ private fun PickerContent(
         if (webView.canGoBack()) webView.goBack() else onClose()
     }
 
-    Column(
-        modifier = Modifier
+    // 덮인 편지 쓰기 화면의 입력란에 포커스가 남아 있으면 키보드 입력이 그리로 간다 — 열 때 한 번 푼다.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) { focusManager.clearFocus() }
+
+    // 배경은 시스템 바 뒤까지 칠하고 내용만 시스템 바 안쪽에 들인다(ComposeScreen과 같은 방식).
+    Box(
+        modifier = modifier
             .fillMaxSize()
-            .background(Ivory),
+            .background(Ivory)
+            // 빈 영역(헤더·안내 문구) 터치가 아래 편지 쓰기 화면으로 새지 않게 이 레이어에서 받는다.
+            .pointerInput(Unit) {},
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onClose) {
-                MutterIcon(id = DsR.drawable.ic_close, contentDescription = "닫기", tint = Ink)
-            }
-            Text(
-                text = stringResource(R.string.compose_soundcloud_picker_title),
-                style = MutterText.bodyMediumBold,
-                color = Ink,
-            )
-        }
-        HorizontalDivider(color = Hairline)
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
-            if (isLoading) {
-                CircularProgressIndicator(
-                    color = Gold,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 12.dp)
-                        .size(24.dp),
-                )
-            }
-        }
-
-        HorizontalDivider(color = Hairline)
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxSize()
+                .systemBarsPadding(),
         ) {
-            Text(
-                text = stringResource(
-                    if (trackUrl == null) R.string.compose_soundcloud_picker_hint
-                    else R.string.compose_soundcloud_picker_ready,
-                ),
-                style = MutterText.caption,
-                color = InkFaint,
-            )
-            MutterButton(
-                text = stringResource(R.string.compose_soundcloud_pick),
-                onClick = { trackUrl?.let(onPick) },
-                enabled = trackUrl != null,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onClose) {
+                    MutterIcon(id = DsR.drawable.ic_close, contentDescription = "닫기", tint = Ink)
+                }
+                Text(
+                    text = stringResource(R.string.compose_soundcloud_picker_title),
+                    style = MutterText.bodyMediumBold,
+                    color = Ink,
+                )
+            }
+            HorizontalDivider(color = Hairline)
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = Gold,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp)
+                            .size(24.dp),
+                    )
+                }
+            }
+
+            HorizontalDivider(color = Hairline)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(
+                        if (trackUrl == null) R.string.compose_soundcloud_picker_hint
+                        else R.string.compose_soundcloud_picker_ready,
+                    ),
+                    style = MutterText.caption,
+                    color = InkFaint,
+                )
+                MutterButton(
+                    text = stringResource(R.string.compose_soundcloud_pick),
+                    onClick = { trackUrl?.let(onPick) },
+                    enabled = trackUrl != null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

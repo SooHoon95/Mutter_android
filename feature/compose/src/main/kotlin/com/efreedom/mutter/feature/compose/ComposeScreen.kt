@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -126,13 +127,6 @@ fun ComposeScreen(
         viewModel.addPhotos(uris)
     }
 
-    if (state.showSoundCloudPicker) {
-        SoundCloudPickerSheet(
-            onPick = viewModel::applyPickedSoundCloud,
-            onClose = { viewModel.setShowSoundCloudPicker(false) },
-        )
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -145,10 +139,12 @@ fun ComposeScreen(
         }
 
         // 시스템 바 영역은 여기서 피한다. 배경(Ivory)은 위 Box가 화면 전체를 칠하고 콘텐츠만 들인다.
+        // SoundCloud 오버레이가 덮고 있는 동안은 TalkBack이 가려진 입력란·버튼으로 가지 않게 의미 트리에서 뺀다.
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .systemBarsPadding(),
+                .systemBarsPadding()
+                .then(if (state.showSoundCloudPicker) Modifier.clearAndSetSemantics {} else Modifier),
         ) {
             // 제목은 들어온 라우트(mode)로 고정한다 — 첫 저장 뒤 VM이 Edit로 승격해도 "편지 쓰기"는 그대로(iOS와 같음).
             // navigationIcon 없음 — 화면 이탈은 시스템 뒤로로만 한다. 인셋은 위 systemBarsPadding이 이미 맡는다.
@@ -242,6 +238,14 @@ fun ComposeScreen(
                 )
                 Spacer(modifier = Modifier.height(40.dp))
             }
+        }
+
+        // SoundCloud 둘러보기 — 화면 루트 Box의 마지막 자식이라 편지 쓰기 화면 전체를 덮는다(Dialog 창 아님).
+        if (state.showSoundCloudPicker) {
+            SoundCloudPickerSheet(
+                onPick = viewModel::applyPickedSoundCloud,
+                onClose = { viewModel.setShowSoundCloudPicker(false) },
+            )
         }
     }
 }
