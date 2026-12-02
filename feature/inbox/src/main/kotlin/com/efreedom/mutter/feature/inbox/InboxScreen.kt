@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -368,12 +370,17 @@ private fun LetterCard(item: InboxItem, accessLabel: LetterAccessLabel?, selecte
             }
         }
 
-        // 미열람 골드 배지
+        // 안 읽음 골드 점 — 읽은 카드는 같은 자리를 투명하게 비워 둬 레이아웃이 흔들리지 않게 한다.
+        // 설명은 카드 clickable에 합쳐져 "제목 … 읽지 않음"으로 읽힌다.
+        val unreadDescription = stringResource(R.string.inbox_unread)
         Box(
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(Gold),
+                .then(
+                    if (item.isRead) Modifier
+                    else Modifier.background(Gold).semantics { contentDescription = unreadDescription },
+                ),
         )
     }
 }
@@ -444,5 +451,7 @@ private fun AccessLabel(label: LetterAccessLabel?) {
             return
         }
     }
-    Text(text = "· $text", style = MutterText.caption, color = InkFaint, maxLines = 1)
+    // 구분점을 따로 그려 Row의 spacedBy 간격이 양옆에 똑같이 들어가게 한다(닫힘과 같은 배치).
+    Text(text = "·", style = MutterText.caption, color = InkFaint, maxLines = 1)
+    Text(text = text, style = MutterText.caption, color = InkFaint, maxLines = 1)
 }

@@ -2,13 +2,17 @@ package com.efreedom.mutter.domain.model
 
 import java.time.Instant
 
-/** 받은함에 보관한 편지 한 통. [senderNickname]은 보낸 사람이 탈퇴했거나 닉네임이 없으면 null. */
+/**
+ * 받은함에 보관한 편지 한 통. [senderNickname]은 보낸 사람이 탈퇴했거나 닉네임이 없으면 null.
+ * [isRead]는 내가 본문을 연 적이 있는지(letter_readers) — 모를 때는 true로 둬 안 읽음 점이 잘못 뜨지 않게 한다.
+ */
 data class InboxItem(
     val letterId: String,
     val token: String,
     val title: String,
     val savedAt: Instant,
     val senderNickname: String? = null,
+    val isRead: Boolean = true,
 ) {
     val id: String get() = token
 }

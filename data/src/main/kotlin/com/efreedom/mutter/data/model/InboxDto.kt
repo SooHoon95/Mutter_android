@@ -6,6 +6,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
 
+/** letter_readers select row — RLS(letter_readers_self_select)로 내 행만 보이므로 곧 "내가 연 편지" id. */
+@Serializable
+data class ReadLetterRow(
+    @SerialName("letter_id") val letterId: String,
+)
+
 /** get_my_inbox RPC 반환 row. */
 @Serializable
 data class InboxRow(
@@ -16,12 +22,13 @@ data class InboxRow(
     // left join 결과라 null일 수 있다(응답 디코딩 DTO — 파라미터 DTO의 `= null` 금지 규칙과 무관).
     @SerialName("sender_nickname") val senderNickname: String? = null,
 ) {
-    fun toDomain(): InboxItem = InboxItem(
+    fun toDomain(isRead: Boolean = true): InboxItem = InboxItem(
         letterId = letterId,
         token = token,
         title = title,
         savedAt = Instant.parse(savedAt),
         senderNickname = senderNickname,
+        isRead = isRead,
     )
 }
 

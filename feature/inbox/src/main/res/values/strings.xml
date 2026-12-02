@@ -14,6 +14,7 @@
     <string name="inbox_delete">삭제</string>
     <string name="inbox_untitled">제목 없는 편지</string>
     <string name="inbox_selected">선택됨</string>
+    <string name="inbox_unread">읽지 않음</string>
     <string name="inbox_empty">받은 편지가 없어요</string>
     <string name="inbox_moved_to_trash">편지를 삭제함으로 옮겼어요</string>
     <string name="inbox_moved_to_trash_many">%1$d통을 삭제함으로 옮겼어요</string>

@@ -11,6 +11,7 @@
     <string name="inbox_delete">Delete</string>
     <string name="inbox_untitled">Untitled Letter</string>
     <string name="inbox_selected">Selected</string>
+    <string name="inbox_unread">Unread</string>
     <string name="inbox_empty">No letters received</string>
     <string name="inbox_moved_to_trash">Moved to Trash</string>
     <string name="inbox_moved_to_trash_many">Moved %1$d letters to Trash</string>
